@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="description"
+        content="H1B Wage Levels 2026–27 - Interactive visualization tool with real OFLC data (wage year July 2026 – June 2027) to understand your position under the wage-weighted selection framework">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>H1B Wage Levels 2026–27 | Wage-Weighted Selection Tool</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/comp.css">
+    <link rel="stylesheet" href="styles/calculator.css">
+    <link rel="stylesheet" href="styles/multi-compare.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%232563eb'/></svg>">
+</head>
+
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="title">H1B Wage Levels <span class="year">2026–27</span></h1>
+            <p class="subtitle">Your guide to the wage-weighted H1B selection framework · OFLC wage year July 2026 – June 2027</p>
+        </header>
+
+        <section class="instructions">
+            <p>Enter your <strong>salary</strong> and <strong>occupation</strong> to visualize your wage level across
+                all U.S. counties.</p>
+            <p>Use the dropdowns or search to find specific locations. Hover over the map for detailed thresholds.</p>
+        </section>
+
+        <section class="filters">
+            <div class="filter-group">
+                <label for="salary">Base Annual Salary</label>
+                <input type="text" id="salary" class="filter-input" value="150,000" placeholder="e.g. 150,000"
+                    inputmode="numeric">
+            </div>
+            <div class="filter-group search-container">
+                <label for="occupation">Occupation</label>
+                <input type="text" id="occupation" class="filter-input" placeholder="Search occupation..."
+                    autocomplete="off">
+                <input type="hidden" id="occupation-value">
+                <div id="occupation-results" class="search-results"></div>
+            </div>
+            <div class="filter-group search-container">
+                <label for="state-filter">State</label>
+                <div class="input-with-clear">
+                    <input type="text" id="state-filter" class="filter-input" placeholder="Search state..."
+                        autocomplete="off">
+                    <button type="button" id="state-clear" class="input-clear-btn" title="Clear">✕</button>
+                </div>
+                <input type="hidden" id="state-filter-value">
+                <div id="state-results" class="search-results"></div>
+            </div>
+            <div class="filter-group">
+                <label for="county-filter">County</label>
+                <select id="county-filter" class="filter-select">
+                    <option value="">(Select State First)</option>
+                </select>
+            </div>
+            <div class="filter-group search-container">
+                <label for="county-search">Quick Search</label>
+                <input type="text" id="county-search" class="filter-input" placeholder="Type county name...">
+                <div id="search-results" class="search-results"></div>
+            </div>
+        </section>
+
+        <main class="main-content">
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="tooltip" id="tooltip"></div>
+                <div class="zoom-controls">
+                    <button id="zoom-in" class="zoom-btn" title="Zoom In">+</button>
+                    <button id="zoom-out" class="zoom-btn" title="Zoom Out">−</button>
+                    <button id="zoom-reset" class="zoom-btn zoom-reset" title="Reset View">⌂</button>
+                </div>
+            </div>
+            <aside class="legend">
+                <div class="legend-item">
+                    <span class="legend-color level-4"></span>
+                    <span class="legend-label">Level 4</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color level-3"></span>
+                    <span class="legend-label">Level 3</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color level-2"></span>
+                    <span class="legend-label">Level 2</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color level-1"></span>
+                    <span class="legend-label">Level 1</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color level-below"></span>
+                    <span class="legend-label">Below L1</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color no-data"></span>
+                    <span class="legend-label">No Data</span>
+                </div>
+            </aside>
+        </main>
+
+        <section class="comparison-section hidden" id="comparison-tool">
+            <h2 class="comp-title">What it takes to reach the next wage level?</h2>
+            <p class="comp-subtitle">Compare how your salary performs across two selected locations</p>
+
+            <div class="comp-controls">
+                <div class="comp-group">
+                    <label for="comp-loc-a">Location A</label>
+                    <select id="comp-loc-a" class="comp-select">
+                        <option value="">Select Area...</option>
+                    </select>
+                </div>
+                <div class="comp-group">
+                    <label for="comp-loc-b">Location B</label>
+                    <select id="comp-loc-b" class="comp-select">
+                        <option value="">Select Area...</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="comp-visual">
+                <div class="comp-node-container" id="node-a">
+                    <div class="comp-node level-1"></div>
+                    <div class="comp-level-label">Level 1</div>
+                    <div class="comp-hike-text">Need 9% hike ($9,749) to reach next wage level in Location A.</div>
+                </div>
+
+                <div class="comp-connector"></div>
+
+                <div class="comp-node-container" id="node-b">
+                    <div class="comp-node level-2"></div>
+                    <div class="comp-level-label">Level 2</div>
+                    <div class="comp-hike-text">Need 21% hike ($22,187) to reach next wage level in Location B.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Salary Adjustment Calculator -->
+        <section class="calculator-section" id="salary-calculator">
+            <div class="calculator-header">
+                <h2>💰 Salary Adjustment Calculator <span id="salary-header-county"
+                        style="font-weight: 400; font-size: 0.9em; color: #6b7280; display: block; margin-top: 4px;"></span>
+                </h2>
+            </div>
+
+            <div id="salary-gaps-container">
+                <!-- Populated by JavaScript -->
+            </div>
+        </section>
+
+        <!-- Multi-Location Comparison -->
+        <section class="multi-compare-section" id="multi-location-compare">
+            <div class="multi-compare-header">
+                <h2>📊 Multi-Location Comparison</h2>
+                <p style="text-align: center; color: #9ca3af; margin-top: 8px;">Compare salary levels across different
+                    cities (independent from map)</p>
+            </div>
+
+            <!-- Independent inputs for multi-compare -->
+            <div class="multi-compare-inputs"
+                style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; max-width: 800px; margin-left: auto; margin-right: auto;">
+                <div>
+                    <label for="multi-salary" style="display: block; margin-bottom: 8px; font-weight: 600;">Your
+                        Salary</label>
+                    <input type="number" id="multi-salary" class="filter-input" placeholder="e.g., 150000"
+                        value="150000" style="width: 100%;">
+                </div>
+                <div>
+                    <label for="multi-occupation"
+                        style="display: block; margin-bottom: 8px; font-weight: 600;">Occupation</label>
+                    <select id="multi-occupation" class="filter-select" style="width: 100%;">
+                        <option value="">Select occupation...</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="location-selector"
+                style="display: grid; grid-template-columns: 1fr 2fr auto; gap: 12px; align-items: center;">
+                <div class="search-container input-with-clear">
+                    <input type="text" id="multi-state-input" class="filter-input" placeholder="Search State..."
+                        autocomplete="off">
+                    <button type="button" id="multi-state-clear" class="input-clear-btn" title="Clear">✕</button>
+                    <input type="hidden" id="multi-state-value">
+                    <div id="multi-state-results" class="search-results"></div>
+                </div>
+
+                <div class="search-container input-with-clear">
+                    <input type="text" id="multi-county-input" class="filter-input"
+                        placeholder="Search County (Global)..." autocomplete="off">
+                    <button type="button" id="multi-county-clear" class="input-clear-btn" title="Clear">✕</button>
+                    <input type="hidden" id="multi-county-value">
+                    <div id="multi-county-results" class="search-results"></div>
+                </div>
+                <button id="add-location-btn" class="add-location-btn">Add to Comparison</button>
+            </div>
+
+            <div id="comparison-table-container">
+                <!-- Populated by JavaScript -->
+            </div>
+        </section>
+
+
+        <footer class="footer">
+            <p><strong>Data Source:</strong> OFLC, U.S. Department of Labor • Wage Year: July 2026 – June 2027</p>
+            <p style="margin-top: 8px; font-size: 0.9em; opacity: 0.8;">
+                <em>Disclaimer: This data is from official sources. If something changes, changes will be made to the
+                    website.</em>
+            </p>
+            <p style="margin-top: 4px; font-size: 0.9em;">
+                For up to date info use this official source: <a href="https://flag.dol.gov/wage-data/wage-search"
+                    target="_blank"
+                    style="color: black; text-decoration: underline;">https://flag.dol.gov/wage-data/wage-search</a>
+            </p>
+            <p style="margin-top: 8px; font-size: 0.9em;">
+                Built with ❤️ by <a href="https://github.com/sriksven" target="_blank"
+                    style="color: black; text-decoration: underline;">sriksven</a>
+            </p>
+        </footer>
+    </div>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/topojson-client@3"></script>
+    <script src="js/data.js"></script>
+    <script src="js/calculator.js"></script>
+    <script src="js/multi-compare.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
