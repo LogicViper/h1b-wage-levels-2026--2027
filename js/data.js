@@ -1,93 +1,98 @@
 /**
  * H1B Wage Levels 2026–27 - Data Module
- * Loads real OFLC wage data from the U.S. Department of Labor
+ * Loads OFLC wage data (U.S. Department of Labor) one occupation at a time,
+ * plus the county and city lookups used by search.
  */
 
 const WageData = {
-  // Data will be loaded asynchronously
-  wages: null,       // { areaCode: { socCode: [l1, l2, l3, l4] } }
+  CURRENT_YEAR: '2026-27',
+  PREVIOUS_YEAR: '2025-26',
+  yearLabels: { '2026-27': '2026–27', '2025-26': '2025–26' },
+
   geography: null,   // { areaCode: { areaName, state, counties } }
   counties: null,    // { "County Name, ST": { area, areaName, state, county } }
   occupations: [],   // [{ code, title }]
 
-  // Loading state
+  wageCache: {},     // { year: { socCode: { areaCode: [l1, l2, l3, l4] } | null } }
+  pending: {},       // in-flight fetches, keyed "year/soc"
+  cityIndex: null,   // built lazily from data/cities.json
+  citiesPromise: null,
+  countyIndex: null,
+
   loaded: false,
   loading: false,
 
   /**
-   * Load all data files
+   * Load the small lookup files needed before anything renders.
+   * Wage thresholds are fetched per occupation by loadOccupation().
    */
   async loadData() {
     if (this.loaded || this.loading) return;
     this.loading = true;
-
     try {
-      console.log('Loading OFLC wage data...');
-
-      const [wagesRes, geoRes, countiesRes, occupationsRes] = await Promise.all([
-        fetch('data/wages.json'),
-        fetch('data/geography.json'),
-        fetch('data/counties.json'),
-        fetch('data/occupations.json')
-      ]);
-
-      if (!wagesRes.ok || !geoRes.ok || !countiesRes.ok || !occupationsRes.ok) {
-        throw new Error('Failed to load one or more data files');
-      }
-
-      this.wages = await wagesRes.json();
-      this.geography = await geoRes.json();
-      this.counties = await countiesRes.json();
-      this.occupations = await occupationsRes.json();
-
+      const [geo, counties, occupations] = await Promise.all(
+        ['geography', 'counties', 'occupations'].map(async name => {
+          const res = await fetch(`data/${name}.json`);
+          if (!res.ok) throw new Error(`Failed to load data/${name}.json`);
+          return res.json();
+        })
+      );
+      this.geography = geo;
+      this.counties = counties;
+      this.occupations = occupations;
       this.loaded = true;
-      console.log('OFLC wage data loaded successfully');
-      console.log(`  ${Object.keys(this.wages).length} areas`);
-      console.log(`  ${Object.keys(this.counties).length} counties`);
-      console.log(`  ${this.occupations.length} occupations`);
-
-    } catch (error) {
-      console.error('Error loading wage data:', error);
-      throw error;
     } finally {
       this.loading = false;
     }
   },
 
   /**
-   * Get wage thresholds for a specific area and occupation
-   * @param {string} areaCode - OFLC area code
-   * @param {string} socCode - SOC occupation code
-   * @returns {object|null} Wage thresholds { l1, l2, l3, l4 }
+   * Fetch one occupation's thresholds for the current and previous wage year.
+   * Safe to call repeatedly; each file is fetched once.
    */
-  getWages(areaCode, socCode) {
-    if (!this.wages || !areaCode || !socCode) return null;
+  async loadOccupation(socCode) {
+    if (!socCode) return;
+    await Promise.all([
+      this.loadYear(this.CURRENT_YEAR, socCode, true),
+      this.loadYear(this.PREVIOUS_YEAR, socCode, false)
+    ]);
+  },
 
-    const areaData = this.wages[areaCode];
-    if (!areaData) return null;
-
-    const levels = areaData[socCode];
-    if (!levels) return null;
-
-    return {
-      l1: levels[0],
-      l2: levels[1],
-      l3: levels[2],
-      l4: levels[3]
-    };
+  loadYear(year, socCode, required) {
+    const cache = this.wageCache[year] || (this.wageCache[year] = {});
+    if (socCode in cache) return Promise.resolve();
+    const key = `${year}/${socCode}`;
+    if (!this.pending[key]) {
+      this.pending[key] = fetch(`data/wages/${year}/${socCode}.json`)
+        .then(res => {
+          if (res.status === 404) return null;   // occupation has no data that year
+          if (!res.ok) throw new Error(`Failed to load wages for ${socCode} (${year})`);
+          return res.json();
+        })
+        .then(data => { cache[socCode] = data; })
+        .catch(err => {
+          if (required) throw err;
+          console.warn(err);                     // year-over-year is optional
+          cache[socCode] = null;
+        })
+        .finally(() => { delete this.pending[key]; });
+    }
+    return this.pending[key];
   },
 
   /**
-   * Calculate wage level for a given salary
-   * @param {number} salary - Annual salary in USD
-   * @param {string} areaCode - OFLC area code
-   * @param {string} socCode - SOC occupation code
-   * @returns {number} Wage level (0 = below L1, 1, 2, 3, or 4)
+   * Wage thresholds for an area and occupation, or null.
+   * The occupation must have been loaded with loadOccupation().
    */
-  calculateWageLevel(salary, areaCode, socCode) {
-    const wages = this.getWages(areaCode, socCode);
-    if (!wages) return -1; // No data available
+  getWages(areaCode, socCode, year = this.CURRENT_YEAR) {
+    const levels = this.wageCache[year]?.[socCode]?.[areaCode];
+    if (!levels) return null;
+    return { l1: levels[0], l2: levels[1], l3: levels[2], l4: levels[3] };
+  },
 
+  /** Wage level for a salary against thresholds: 0 = below L1, 1-4, or -1 without data. */
+  levelFor(salary, wages) {
+    if (!wages) return -1;
     if (salary >= wages.l4) return 4;
     if (salary >= wages.l3) return 3;
     if (salary >= wages.l2) return 2;
@@ -95,63 +100,172 @@ const WageData = {
     return 0;
   },
 
-  /**
-   * Get area code for a county
-   * @param {string} countyKey - "County Name, ST" format
-   * @returns {string|null} Area code
-   */
-  getAreaForCounty(countyKey) {
-    if (!this.counties) return null;
-    const data = this.counties[countyKey];
-    return data ? data.area : null;
+  calculateWageLevel(salary, areaCode, socCode, year = this.CURRENT_YEAR) {
+    return this.levelFor(salary, this.getWages(areaCode, socCode, year));
   },
 
   /**
-   * Search counties by name (for autocomplete)
-   * @param {string} query - Search query
-   * @param {number} limit - Maximum results
-   * @returns {Array} Matching counties
+   * H-1B weighted selection (DHS final rule, 90 FR 60965, effective Feb 27, 2026):
+   * a registration is entered once per OEWS wage level, IV = 4 ... I = 1. A wage below
+   * Level I (possible only with a non-OEWS prevailing wage source) is entered as Level I.
    */
-  searchCounties(query, limit = 10) {
-    if (!this.counties || !query || query.length < 2) return [];
+  lotteryEntries(level) {
+    return level < 0 ? null : Math.max(1, level);
+  },
 
-    const lowerQuery = query.toLowerCase();
-    const results = [];
+  entriesText(level) {
+    const n = this.lotteryEntries(level);
+    return n === null ? '' : `${n} ${n === 1 ? 'entry' : 'entries'}`;
+  },
 
-    for (const [key, data] of Object.entries(this.counties)) {
-      if (key.toLowerCase().includes(lowerQuery)) {
-        results.push({
-          key,
-          county: data.county,
-          state: data.state,
-          areaCode: data.area,
-          areaName: data.areaName
+  levelName(level) {
+    return ['Below Level 1', 'Level 1', 'Level 2', 'Level 3', 'Level 4'][level] || 'No data';
+  },
+
+  getAreaInfo(areaCode) {
+    return this.geography?.[areaCode] || null;
+  },
+
+  getOccupations() {
+    return this.occupations || [];
+  },
+
+  isMetro(areaCode) {
+    return String(areaCode).length === 5;  // OFLC metro areas use 5-digit CBSA codes
+  },
+
+  /** "St. Louis" -> "st louis"; accents, punctuation and common abbreviations folded. */
+  fold(text) {
+    return String(text)
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\bsaint\b/g, 'st')
+      .replace(/\bfort\b/g, 'ft')
+      .replace(/\bmount\b/g, 'mt')
+      .trim();
+  },
+
+  /** Fetch data/cities.json once (about 200 KB) the first time someone searches. */
+  loadCities() {
+    if (!this.citiesPromise) {
+      this.citiesPromise = fetch('data/cities.json')
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to load city list');
+          return res.json();
+        })
+        .then(({ counties, places }) => {
+          this.cityIndex = places.map(([name, flags, ...countyIdx]) => {
+            const countyKeys = countyIdx.map(i => counties[i]);
+            return {
+              name,
+              state: countyKeys[0].slice(-2),
+              fold: this.fold(name),
+              incorporated: (flags & 1) === 1,
+              major: (flags & 2) === 2,
+              countyKeys
+            };
+          });
+        })
+        .catch(err => {
+          this.citiesPromise = null;  // allow a retry on the next keystroke
+          throw err;
         });
+    }
+    return this.citiesPromise;
+  },
 
-        if (results.length >= limit) break;
-      }
+  buildCountyIndex() {
+    this.countyIndex = Object.entries(this.counties).map(([key, c]) => ({
+      key,
+      name: c.county,
+      state: c.state,
+      fold: this.fold(c.county),
+      bare: this.fold(c.county.replace(/ (County|Parish|Borough|Census Area|Municipality|Municipio|Planning Region|city)$/i, ''))
+    }));
+  },
+
+  /**
+   * Search counties and (once loaded) cities. Accepts "Sunnyvale", "springfield, il",
+   * "Las Vegas NV". A city in more than one wage area returns one result per area.
+   * @returns {Array<{kind, name, state, areaCode, areaName, counties, split, incorporated}>}
+   */
+  searchPlaces(query, { limit = 10, stateFilter = null } = {}) {
+    if (!this.counties) return [];
+    if (!this.countyIndex) this.buildCountyIndex();
+
+    let q = this.fold(query);
+    let st = stateFilter;
+    const m = String(query).match(/^(.*?)[,\s]+([A-Za-z]{2})\s*$/);
+    if (m && this.stateNames[m[2].toUpperCase()] && this.fold(m[1]).length >= 2) {
+      st = m[2].toUpperCase();
+      q = this.fold(m[1]);
+    }
+    if (q.length < 2) return [];
+
+    const tier = (folded, bare) => {
+      if (folded === q || bare === q) return 0;
+      if (folded.startsWith(q) || (bare && bare.startsWith(q))) return 1;
+      if (folded.includes(' ' + q)) return 2;
+      if (q.length >= 3 && folded.includes(q)) return 3;
+      return -1;
+    };
+
+    const hits = [];
+    for (const c of this.countyIndex) {
+      if (st && c.state !== st) continue;
+      const t = tier(c.fold, c.bare);
+      if (t >= 0) hits.push({ t, kind: 'county', item: c, major: false });
+    }
+    for (const p of this.cityIndex || []) {
+      if (st && p.state !== st) continue;
+      const t = tier(p.fold, null);
+      if (t >= 0) hits.push({ t, kind: 'city', item: p, major: p.major });
     }
 
+    const firstArea = h => this.counties[h.kind === 'city' ? h.item.countyKeys[0] : h.item.key].area;
+    hits.sort((a, b) =>
+      a.t - b.t ||
+      (b.major - a.major) ||
+      ((a.kind === 'city' ? 0 : 1) - (b.kind === 'city' ? 0 : 1)) ||
+      (this.isMetro(firstArea(b)) - this.isMetro(firstArea(a))) ||
+      ((b.item.incorporated ? 1 : 0) - (a.item.incorporated ? 1 : 0)) ||
+      a.item.name.length - b.item.name.length ||
+      a.item.state.localeCompare(b.item.state)
+    );
+
+    const results = [];
+    for (const h of hits) {
+      if (results.length >= limit) break;
+      if (h.kind === 'county') {
+        const c = this.counties[h.item.key];
+        results.push({
+          kind: 'county', name: c.county, state: c.state, areaCode: c.area,
+          areaName: c.areaName, counties: [c.county], split: 1, incorporated: false
+        });
+        continue;
+      }
+      // Group the city's counties by wage area; one result per area.
+      const byArea = new Map();
+      for (const key of h.item.countyKeys) {
+        const c = this.counties[key];
+        if (!byArea.has(c.area)) byArea.set(c.area, { areaName: c.areaName, counties: [] });
+        byArea.get(c.area).counties.push(c.county);
+      }
+      for (const [areaCode, info] of byArea) {
+        results.push({
+          kind: 'city', name: h.item.name, state: h.item.state, areaCode,
+          areaName: info.areaName, counties: info.counties, split: byArea.size,
+          incorporated: h.item.incorporated
+        });
+      }
+    }
     return results;
   },
 
-  /**
-   * Get all counties in the dataset
-   * @returns {Array} List of county keys
-   */
-  getAllCounties() {
-    if (!this.counties) return [];
-    return Object.keys(this.counties);
-  },
-
-  /**
-   * Get area info by code
-   * @param {string} areaCode 
-   * @returns {object|null}
-   */
-  getAreaInfo(areaCode) {
-    if (!this.geography) return null;
-    return this.geography[areaCode] || null;
+  /** Find a city by exact name and state (used for shared links). */
+  findCity(name, stateAbbr) {
+    return (this.cityIndex || []).find(p => p.name === name && p.state === stateAbbr) || null;
   },
 
   // FIPS state codes to abbreviations (for map integration)
@@ -169,14 +283,6 @@ const WageData = {
     '56': 'WY'
   },
 
-  /**
-   * Get list of all occupations
-   * @returns {Array} Array of occupation objects { code, title }
-   */
-  getOccupations() {
-    return this.occupations || [];
-  },
-
   // State abbreviations to names
   stateNames: {
     'AL': 'Alabama', 'AK': 'Alaska', 'AZ': 'Arizona', 'AR': 'Arkansas',
@@ -191,9 +297,8 @@ const WageData = {
     'OK': 'Oklahoma', 'OR': 'Oregon', 'PA': 'Pennsylvania', 'RI': 'Rhode Island',
     'SC': 'South Carolina', 'SD': 'South Dakota', 'TN': 'Tennessee', 'TX': 'Texas',
     'UT': 'Utah', 'VT': 'Vermont', 'VA': 'Virginia', 'WA': 'Washington',
-    'WV': 'West Virginia', 'WI': 'Wisconsin', 'WY': 'Wyoming'
+    'WV': 'West Virginia', 'WI': 'Wisconsin', 'WY': 'Wyoming', 'PR': 'Puerto Rico'
   }
 };
 
-// Export for use in app.js
 window.WageData = WageData;

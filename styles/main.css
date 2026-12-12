@@ -379,7 +379,7 @@ body {
 @media (min-width: 992px) {
     .legend {
         flex-direction: column;
-        width: 130px;
+        width: 180px;
         flex-shrink: 0;
     }
 }
@@ -607,4 +607,157 @@ body {
         max-width: calc(100vw - 24px);
         font-size: 0.8rem;
     }
+}
+
+/* ===== Lottery entries legend ===== */
+.legend-heading {
+    flex: 0 0 auto;
+    width: 100%;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-light);
+}
+
+.legend-note {
+    flex: 0 0 auto;
+    width: 100%;
+    margin-top: var(--spacing-xs);
+    padding-top: var(--spacing-sm);
+    border-top: 1px solid var(--color-border);
+    font-size: 0.7rem;
+    line-height: 1.45;
+    color: var(--color-text-light);
+}
+
+.legend-note p + p {
+    margin-top: 6px;
+}
+
+.legend-note a {
+    color: var(--color-text);
+    text-decoration: underline;
+}
+
+/* ===== Share bar ===== */
+.share-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
+    margin: calc(-1 * var(--spacing-sm)) 0 var(--spacing-lg);
+    font-size: 0.8rem;
+    color: var(--color-text-light);
+}
+
+.share-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+}
+
+.share-btn {
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.share-btn:hover {
+    border-color: var(--color-text-light);
+}
+
+.share-status {
+    color: #15803d;
+    font-weight: 600;
+}
+
+/* ===== Search results: city / county tags ===== */
+.result-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    vertical-align: 1px;
+    background: #e0e7ff;
+    color: #3730a3;
+}
+
+.result-tag-county {
+    background: #f3f4f6;
+    color: #4b5563;
+}
+
+.split-note {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #b45309;
+}
+
+.tooltip .split-note {
+    color: #fcd34d;
+    font-weight: 500;
+}
+
+.filter-input.is-loading {
+    background-image: linear-gradient(90deg, transparent, rgba(220, 38, 38, 0.08), transparent);
+    background-size: 200% 100%;
+    animation: input-loading 1s linear infinite;
+}
+
+@keyframes input-loading {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+/* ===== Year-over-year (2025-26 vs 2026-27) ===== */
+.yoy {
+    margin-top: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.yoy-down { color: #dc2626; }
+.yoy-up { color: #15803d; }
+.yoy-same { color: var(--color-text-muted); font-weight: 500; }
+
+.tooltip .yoy-down { color: #fca5a5; }
+.tooltip .yoy-up { color: #86efac; }
+.tooltip .yoy-same { color: #9ca3af; }
+
+.yoy-banner {
+    margin-bottom: var(--spacing-md);
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.yoy-banner.yoy-down {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-weight: 400;
+}
+
+.yoy-banner.yoy-up {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+    font-weight: 400;
+}
+
+.comp-yoy {
+    text-align: center;
 }

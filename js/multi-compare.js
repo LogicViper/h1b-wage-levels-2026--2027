@@ -7,12 +7,12 @@ const MultiCompare = (function () {
     'use strict';
 
     const MAX_LOCATIONS = 5;
-    let comparedLocations = []; // Array of { areaCode, areaName, state }
+    let comparedLocations = []; // Array of { areaCode, areaName, label } (label: "Sunnyvale, CA" or state)
 
     /**
      * Add location to comparison
      */
-    function addLocation(areaCode, areaName, stateAbbr, salary, occupation) {
+    function addLocation(areaCode, areaName, label, salary, occupation) {
         if (comparedLocations.length >= MAX_LOCATIONS) {
             alert(`Maximum ${MAX_LOCATIONS} locations allowed`);
             return false;
@@ -24,7 +24,7 @@ const MultiCompare = (function () {
             return false;
         }
 
-        comparedLocations.push({ areaCode, areaName, state: stateAbbr });
+        comparedLocations.push({ areaCode, areaName, label });
 
         // Use provided values or get from inputs
         const finalSalary = salary || parseInt(document.getElementById('multi-salary')?.value) || 150000;
@@ -102,6 +102,7 @@ const MultiCompare = (function () {
             .map(loc => ({
                 ...loc,
                 level: getWageLevel(salary, loc.areaCode, occupation),
+                prevLevel: WageData.calculateWageLevel(salary, loc.areaCode, occupation, WageData.PREVIOUS_YEAR),
                 gap: getGapToNextLevel(salary, loc.areaCode, occupation),
                 wages: WageData.getWages(loc.areaCode, occupation)
             }))
@@ -145,7 +146,7 @@ const MultiCompare = (function () {
                         <tr>
                             <th>Rank</th>
                             <th>Location</th>
-                            <th>Your Level</th>
+                            <th>Your Level (lottery entries)</th>
                             <th>Level 1</th>
                             <th>Level 2</th>
                             <th>Level 3</th>
@@ -161,19 +162,26 @@ const MultiCompare = (function () {
         ranked.forEach((loc, index) => {
             const colIndex = SalaryCalculator.getCOLIndex(loc.areaCode);
             const levelColor = levelColors[loc.level] || '#d1d5db';
-            const levelLabel = levelLabels[loc.level] || 'No Data';
+            const levelLabel = levelLabels[loc.level]
+                ? `${levelLabels[loc.level]} · ${WageData.entriesText(loc.level)}${loc.level === 0 ? '*' : ''}`
+                : 'No Data';
+            const prevYear = WageData.yearLabels[WageData.PREVIOUS_YEAR];
+            const yoy = loc.prevLevel >= 0 && loc.level >= 0 && loc.prevLevel !== loc.level
+                ? `<div class="yoy ${loc.level < loc.prevLevel ? 'yoy-down' : 'yoy-up'}">${loc.level < loc.prevLevel ? '▼' : '▲'} was ${levelLabels[loc.prevLevel]} in ${prevYear}</div>`
+                : '';
 
             html += `
                 <tr class="comparison-row ${index === 0 ? 'best-option' : ''}">
                     <td class="rank-cell">${index + 1}${index === 0 ? ' 🏆' : ''}</td>
                     <td class="location-cell">
                         <strong>${loc.areaName}</strong><br>
-                        <small>${loc.state}</small>
+                        <small>${loc.label}</small>
                     </td>
                     <td class="level-cell">
                         <span class="level-badge" style="background-color: ${levelColor}; color: ${loc.level <= 1 ? '#fff' : '#333'};">
                             ${levelLabel}
                         </span>
+                        ${yoy}
                     </td>
                     <td>$${loc.wages?.l1?.toLocaleString() || 'N/A'}</td>
                     <td>$${loc.wages?.l2?.toLocaleString() || 'N/A'}</td>

@@ -1,0 +1,76 @@
+name: Check DOL wage data
+
+# DOL sometimes revises a wage year mid-year (2025-26 was re-issued Aug 1, 2025).
+# Monthly, compare data/OFLC_Wages_2026-27.zip with DOL's copy; if it changed,
+# rebuild the JSON and open a pull request. Merging it redeploys the site.
+on:
+  schedule:
+    - cron: '23 14 3 * *'   # 3rd of every month, 14:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: dol-data-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compare with DOL's current file
+        id: check
+        run: python3 scripts/check_dol_update.py
+
+      - name: Rebuild data files
+        if: steps.check.outputs.changed == 'true'
+        run: python3 scripts/process_oflc_data.py
+
+      - name: Summarize changes
+        if: steps.check.outputs.changed == 'true'
+        id: summary
+        run: |
+          occupations=$(git status --porcelain data/wages/2026-27 | wc -l | tr -d ' ')
+          echo "occupations=$occupations" >> "$GITHUB_OUTPUT"
+
+      - name: Open pull request
+        if: steps.check.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: dol-wage-data-update
+          delete-branch: true
+          add-paths: data/
+          commit-message: "Update OFLC 2026-27 wage data (DOL revision ${{ steps.check.outputs.updated_on }})"
+          title: "DOL revised the 2026-27 wage data (${{ steps.check.outputs.updated_on }})"
+          body: |
+            DOL's OFLC Wage Data Downloads page now serves a different `OFLC_Wages_2026-27.zip`
+            (listed as updated **${{ steps.check.outputs.updated_on }}**).
+
+            This PR replaces the zip and rebuilds the JSON with `scripts/process_oflc_data.py`.
+            **${{ steps.summary.outputs.occupations }}** occupation files changed.
+
+            Before merging, skim DOL's technical release notes inside the zip for what changed.
+            Merging redeploys the site through the GitHub Pages workflow.
+
+            Source: https://flag.dol.gov/wage-data/wage-data-downloads
+
+      - name: Flag a new wage year
+        if: steps.check.outputs.newer_year != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YEAR: ${{ steps.check.outputs.newer_year }}
+        run: |
+          title="OFLC wage year $YEAR is available"
+          existing=$(gh issue list --state all --search "\"$title\" in:title" --json number --jq 'length')
+          if [ "$existing" = "0" ]; then
+            gh issue create --title "$title" --body "DOL's [wage data downloads](https://flag.dol.gov/wage-data/wage-data-downloads) page now lists \`OFLC_Wages_$YEAR.zip\`. This site covers 2026-27; a new wage year needs its own page (as this one was made from h1b-wage-levels-2026)."
+          fi

@@ -7,9 +7,24 @@
     <meta name="description"
         content="H1B Wage Levels 2026–27 - Interactive visualization tool with real OFLC data (wage year July 2026 – June 2027) to understand your position under the wage-weighted selection framework">
     <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>H1B Wage Levels 2026–27 | Wage-Weighted Selection Tool</title>
+    <link rel="canonical" href="https://logicviper.github.io/h1b-wage-levels-2026--2027/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="H1B Wage Levels 2026–27">
+    <meta property="og:title" content="H1B Wage Levels 2026–27: your wage level and lottery entries in every U.S. county">
+    <meta property="og:description" content="Enter your salary and occupation to see your OFLC wage level (July 2026 – June 2027), how many H-1B lottery entries it earns, and whether the new thresholds moved you down a level.">
+    <meta property="og:url" content="https://logicviper.github.io/h1b-wage-levels-2026--2027/">
+    <meta property="og:image" content="https://logicviper.github.io/h1b-wage-levels-2026--2027/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Map of U.S. counties colored by H-1B wage level, with lottery entries per level">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="H1B Wage Levels 2026–27">
+    <meta name="twitter:description" content="Your OFLC wage level and H-1B lottery entries in every U.S. county, by salary and occupation.">
+    <meta name="twitter:image" content="https://logicviper.github.io/h1b-wage-levels-2026--2027/og-image.png">
     <link rel="stylesheet" href="styles/main.css">
     <link rel="stylesheet" href="styles/comp.css">
     <link rel="stylesheet" href="styles/calculator.css">
@@ -29,9 +44,9 @@
         </header>
 
         <section class="instructions">
-            <p>Enter your <strong>salary</strong> and <strong>occupation</strong> to visualize your wage level across
-                all U.S. counties.</p>
-            <p>Use the dropdowns or search to find specific locations. Hover over the map for detailed thresholds.</p>
+            <p>Enter your <strong>salary</strong> and <strong>occupation</strong> to see your wage level, and how many
+                H-1B lottery entries it earns, in every U.S. county.</p>
+            <p>Search a city or county, or hover over the map for detailed thresholds.</p>
         </section>
 
         <section class="filters">
@@ -64,11 +79,20 @@
                 </select>
             </div>
             <div class="filter-group search-container">
-                <label for="county-search">Quick Search</label>
-                <input type="text" id="county-search" class="filter-input" placeholder="Type county name...">
+                <label for="county-search">City or County</label>
+                <input type="text" id="county-search" class="filter-input" placeholder="e.g. Sunnyvale, CA"
+                    autocomplete="off">
                 <div id="search-results" class="search-results"></div>
             </div>
         </section>
+
+        <div class="share-bar">
+            <span class="share-hint">Worksite address matters: the wage area is set by the county your job is in.</span>
+            <span class="share-actions">
+                <span id="share-status" class="share-status" aria-live="polite"></span>
+                <button type="button" id="share-link" class="share-btn">🔗 Copy link to this view</button>
+            </span>
+        </div>
 
         <main class="main-content">
             <div class="map-container">
@@ -81,29 +105,39 @@
                 </div>
             </div>
             <aside class="legend">
+                <div class="legend-heading">Wage level · lottery entries</div>
                 <div class="legend-item">
                     <span class="legend-color level-4"></span>
-                    <span class="legend-label">Level 4</span>
+                    <span class="legend-label">Level 4 · 4 entries</span>
                 </div>
                 <div class="legend-item">
                     <span class="legend-color level-3"></span>
-                    <span class="legend-label">Level 3</span>
+                    <span class="legend-label">Level 3 · 3 entries</span>
                 </div>
                 <div class="legend-item">
                     <span class="legend-color level-2"></span>
-                    <span class="legend-label">Level 2</span>
+                    <span class="legend-label">Level 2 · 2 entries</span>
                 </div>
                 <div class="legend-item">
                     <span class="legend-color level-1"></span>
-                    <span class="legend-label">Level 1</span>
+                    <span class="legend-label">Level 1 · 1 entry</span>
                 </div>
                 <div class="legend-item">
                     <span class="legend-color level-below"></span>
-                    <span class="legend-label">Below L1</span>
+                    <span class="legend-label">Below L1 · 1 entry*</span>
                 </div>
                 <div class="legend-item">
                     <span class="legend-color no-data"></span>
                     <span class="legend-label">No Data</span>
+                </div>
+                <div class="legend-note">
+                    <p>Since Feb 27, 2026, the H-1B lottery enters each registration once per wage level, so Level 4
+                        has four times the entries of Level 1.</p>
+                    <p>Several worksites: the lowest level counts.</p>
+                    <p>*A salary below Level 1 is allowed only with a non-DOL prevailing wage survey, and is entered as
+                        Level 1.</p>
+                    <p><a href="https://www.federalregister.gov/d/2025-23853" target="_blank" rel="noopener">DHS final
+                            rule (90 FR 60965) ↗</a></p>
                 </div>
             </aside>
         </main>
@@ -195,7 +229,7 @@
 
                 <div class="search-container input-with-clear">
                     <input type="text" id="multi-county-input" class="filter-input"
-                        placeholder="Search County (Global)..." autocomplete="off">
+                        placeholder="Search city or county..." autocomplete="off">
                     <button type="button" id="multi-county-clear" class="input-clear-btn" title="Clear">✕</button>
                     <input type="hidden" id="multi-county-value">
                     <div id="multi-county-results" class="search-results"></div>
@@ -210,7 +244,13 @@
 
 
         <footer class="footer">
-            <p><strong>Data Source:</strong> OFLC, U.S. Department of Labor • Wage Year: July 2026 – June 2027</p>
+            <p><strong>Data Source:</strong> OFLC, U.S. Department of Labor • Wage Year: July 2026 – June 2027
+                (2025–26 shown for comparison) • Checked monthly for DOL revisions</p>
+            <p style="margin-top: 4px; font-size: 0.9em;">
+                Lottery entries per <a href="https://www.federalregister.gov/d/2025-23853" target="_blank" rel="noopener"
+                    style="color: black; text-decoration: underline;">DHS weighted selection rule</a> •
+                City lookup: U.S. Census Bureau place-to-county file (2020)
+            </p>
             <p style="margin-top: 8px; font-size: 0.9em; opacity: 0.8;">
                 <em>Disclaimer: This data is from official sources. If something changes, changes will be made to the
                     website.</em>

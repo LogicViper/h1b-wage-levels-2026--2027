@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  Link-preview card (og-image.png, 1200x630). To regenerate: serve the repo root,
+  open /scripts/og-image.html at a 1200x630 viewport and screenshot it.
+-->
+<head>
+    <meta charset="UTF-8">
+    <title>og-image</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { width: 1200px; height: 630px; overflow: hidden; }
+        body {
+            font-family: Inter, system-ui, sans-serif;
+            background: #1f2937;
+            color: #fff;
+            display: grid;
+            grid-template-columns: 430px 1fr;
+        }
+        .left { padding: 56px 0 48px 56px; display: flex; flex-direction: column; }
+        h1 { font-size: 50px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
+        h1 span { color: #ef4444; white-space: nowrap; }
+        .sub { margin-top: 18px; font-size: 21px; line-height: 1.4; color: #d1d5db; font-weight: 500; }
+        .legend { margin-top: 30px; display: grid; gap: 10px; }
+        .row { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 600; }
+        .sw { width: 26px; height: 18px; border-radius: 3px; }
+        .foot { margin-top: auto; font-size: 15px; color: #9ca3af; line-height: 1.5; }
+        .right { position: relative; }
+        svg { position: absolute; inset: 20px 24px 20px 0; width: calc(100% - 24px); height: calc(100% - 40px); }
+        .example {
+            position: absolute; right: 36px; bottom: 30px;
+            font-size: 15px; color: #9ca3af; text-align: right;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="left">
+        <h1>H1B Wage Levels<br><span>2026–27</span></h1>
+        <p class="sub">Your OFLC wage level and H-1B lottery entries in every U.S. county.</p>
+        <div class="legend">
+            <div class="row"><span class="sw" style="background:#27ae60"></span>Level 4 · 4 entries</div>
+            <div class="row"><span class="sw" style="background:#2ecc71"></span>Level 3 · 3 entries</div>
+            <div class="row"><span class="sw" style="background:#f1c40f"></span>Level 2 · 2 entries</div>
+            <div class="row"><span class="sw" style="background:#e67e22"></span>Level 1 · 1 entry</div>
+            <div class="row"><span class="sw" style="background:#e74c3c"></span>Below Level 1</div>
+        </div>
+        <p class="foot">DOL wage year July 2026 – June 2027<br>Search any city · compare with 2025–26</p>
+    </div>
+    <div class="right">
+        <svg id="map" viewBox="0 0 760 590"></svg>
+        <div class="example">Example: Software Developer at $150,000</div>
+    </div>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/topojson-client@3"></script>
+    <script>
+        const SALARY = 150000, SOC = '15-1252';
+        const COLORS = ['#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#27ae60'];
+        const FIPS = { '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT', '10': 'DE', '11': 'DC', '12': 'FL', '13': 'GA', '15': 'HI', '16': 'ID', '17': 'IL', '18': 'IN', '19': 'IA', '20': 'KS', '21': 'KY', '22': 'LA', '23': 'ME', '24': 'MD', '25': 'MA', '26': 'MI', '27': 'MN', '28': 'MS', '29': 'MO', '30': 'MT', '31': 'NE', '32': 'NV', '33': 'NH', '34': 'NJ', '35': 'NM', '36': 'NY', '37': 'NC', '38': 'ND', '39': 'OH', '40': 'OK', '41': 'OR', '42': 'PA', '44': 'RI', '45': 'SC', '46': 'SD', '47': 'TN', '48': 'TX', '49': 'UT', '50': 'VT', '51': 'VA', '53': 'WA', '54': 'WV', '55': 'WI', '56': 'WY' };
+        const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+            .replace(/ (county|parish|borough|census area|city and borough|municipality|city)$/, '').replace(/[.']/g, '').trim();
+
+        Promise.all([
+            fetch('../data/counties.json').then(r => r.json()),
+            fetch(`../data/wages/2026-27/${SOC}.json`).then(r => r.json()),
+            fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json').then(r => r.json())
+        ]).then(([counties, wages, us]) => {
+            const areaFor = {};
+            for (const c of Object.values(counties)) areaFor[`${norm(c.county)}|${c.state}`] = c.area;
+            const features = topojson.feature(us, us.objects.counties).features;
+            const projection = d3.geoAlbersUsa().fitSize([760, 590], topojson.feature(us, us.objects.nation));
+            const path = d3.geoPath(projection);
+            const svg = d3.select('#map');
+            svg.selectAll('path.c').data(features).join('path')
+                .attr('d', path)
+                .attr('fill', d => {
+                    const st = FIPS[String(d.id).padStart(5, '0').slice(0, 2)];
+                    const lv = wages[areaFor[`${norm(d.properties.name)}|${st}`]];
+                    if (!lv) return '#4b5563';
+                    const level = SALARY >= lv[3] ? 4 : SALARY >= lv[2] ? 3 : SALARY >= lv[1] ? 2 : SALARY >= lv[0] ? 1 : 0;
+                    return COLORS[level];
+                })
+                .attr('stroke', '#1f2937').attr('stroke-width', 0.25);
+            svg.append('path')
+                .datum(topojson.mesh(us, us.objects.states, (a, b) => a !== b))
+                .attr('d', path).attr('fill', 'none').attr('stroke', '#1f2937').attr('stroke-width', 1);
+            document.body.dataset.ready = '1';
+        });
+    </script>
+</body>
+
+</html>
