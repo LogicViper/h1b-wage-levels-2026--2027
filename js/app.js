@@ -836,7 +836,7 @@
                 <div class="tooltip-title">${escapeHtml(title)}</div>
                 <div class="tooltip-content">
                     ${countyLine}<strong>Area:</strong> ${areaInfo?.areaName || 'N/A'}<br><br>
-                    ⚠️ No wage data available for the selected occupation in this area.
+                    No wage data available for the selected occupation in this area.
                 </div>
                 ${splitLine}
             `;
@@ -1559,7 +1559,7 @@
         if (headerLocation) {
             headerLocation.textContent = state.currentAreaName
                 ? state.currentAreaName
-                : `${WageData.getAreaInfo(areaCode)?.areaName || ''} (default: search or click the map to change)`;
+                : `${WageData.getAreaInfo(areaCode)?.areaName || ''} (default)`;
         }
 
         if (!wages) {
@@ -1589,7 +1589,6 @@
                 <div class="gap-card ${isCurrent ? 'current-level' : ''} ${isAchieved ? 'achieved' : ''}">
                     <div class="gap-card-header">
                         <span class="gap-card-title">${levelLabels[index]}</span>
-                        <span class="gap-card-status">${isAchieved ? '✅' : '🎯'}</span>
                     </div>
                     <div class="gap-card-amount">
                         ${gap > 0 ? `+$${gap.toLocaleString()}` : 'Achieved'}

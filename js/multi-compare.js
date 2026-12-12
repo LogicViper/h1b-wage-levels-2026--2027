@@ -172,7 +172,7 @@ const MultiCompare = (function () {
 
             html += `
                 <tr class="comparison-row ${index === 0 ? 'best-option' : ''}">
-                    <td class="rank-cell">${index + 1}${index === 0 ? ' 🏆' : ''}</td>
+                    <td class="rank-cell">${index + 1}</td>
                     <td class="location-cell">
                         <strong>${loc.areaName}</strong><br>
                         <small>${loc.label}</small>
@@ -188,7 +188,7 @@ const MultiCompare = (function () {
                     <td>$${loc.wages?.l3?.toLocaleString() || 'N/A'}</td>
                     <td>$${loc.wages?.l4?.toLocaleString() || 'N/A'}</td>
                     <td class="gap-cell">
-                        ${loc.gap > 0 ? `+$${loc.gap.toLocaleString()}` : loc.level === 4 ? '✅ Max' : 'N/A'}
+                        ${loc.gap > 0 ? `+$${loc.gap.toLocaleString()}` : loc.level === 4 ? 'At Level 4' : 'N/A'}
                     </td>
                     <td>${colIndex}</td>
                     <td>
